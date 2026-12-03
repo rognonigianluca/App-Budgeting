@@ -96,17 +96,20 @@ nav.tabs button span{display:block;font-size:22px}nav.tabs button.on{color:var(-
 
 <section class="v" id="v-vita">
 <h1>Vita</h1>
-<div class="card net"><small>Disponibile ora</small><div class="big" id="vtot">0,00 €</div><small id="vfree"></small></div>
+<div class="card net"><small>Totale in tasca</small><div class="big" id="vtot">0,00 €</div><small id="vfree"></small></div>
+<div class="card net"><small id="vblab">Da spendere</small><div class="big" id="vbud">0,00 €</div><small id="vbsub"></small></div>
+<div class="card" id="vbsum"></div>
 <div class="card" id="vsum"></div>
-<h2>Nuova entrata</h2>
+<h2>Nuova voce</h2>
 <div class="card">
+<label>Tipo</label><select id="vt"><option value="in">Entrata (soldi in arrivo)</option><option value="out">Uscita (soldi spesi)</option></select>
 <label>Data</label><input type="date" id="vd">
 <label>Importo (€)</label><input id="va" inputmode="decimal" placeholder="0,00">
 <label>Descrizione</label><input id="vn" placeholder="es. regalo nonna">
 <label>Categoria</label><select id="vc"><option>Regalo / parenti</option><option>Altro lavoro</option><option>Altro</option></select>
 <button class="btn g" id="vadd">Aggiungi entrata</button>
 </div>
-<h2>Entrate</h2>
+<h2>Movimenti</h2>
 <div class="card" id="vlist"></div>
 <h2>Saldo iniziale</h2>
 <div class="card"><label>Soldi che avevi prima di usare Cassa (€)</label><input id="vs" inputmode="decimal" placeholder="0,00"></div>
@@ -209,19 +212,28 @@ $('#gadd').onclick=function(){var n=$('#gn').value.trim(),p=num($('#gp').value);
 /* VITA */
 function fixedPaid(){var cur=mkey(new Date()),t=0;S.fixed.forEach(function(f){var e=(f.to&&f.to<cur)?f.to:cur,m=f.from;while(m<=e){if(m<cur||(f.paid&&f.paid[m]))t+=f.a;m=nextM(m)}});return t}
 function sum(l,fn){return l.reduce(function(a,x){return a+fn(x)},0)}
-function drawVita(){var sp=sum(Object.keys(S.days),function(k){return netOf(S.days[k])}),lf=sum(S.life,function(e){return e.a}),fx=fixedPaid(),un=fixedUnpaid(mkey(new Date())),gs=sum(S.goals,function(g){return g.saved}),disp=S.start+sp+lf-fx;
-var t=$('#vtot');t.textContent=eur(disp);t.className='big '+(disp<0?'r':'g');$('#vfree').textContent=(gs>0||un>0)?'Libero dopo fisse da pagare e goal: '+eur(disp-un-gs):'';
+function lifeSum(m,t){return sum(S.life.filter(function(e){return (t==='out')===(e.t==='out')&&(!m||e.d.indexOf(m+'-')===0)}),function(e){return e.a})}
+function mlong(k){var q=k.split('-');return new Date(q[0],q[1]-1,1).toLocaleDateString('it-IT',{month:'long'})}
+function vtype(){var o=$('#vt').value==='out';$('#vc').innerHTML=(o?['Cibo','Trasporti','Svago','Altro']:['Regalo / parenti','Altro lavoro','Altro']).map(function(x){return '<option>'+x+'</option>'}).join('');$('#vadd').textContent=o?'Aggiungi uscita':'Aggiungi entrata';$('#vadd').className='btn '+(o?'d':'g')}
+$('#vt').onchange=vtype;
+function drawVita(){var cur=mkey(new Date()),p=cur.split('-'),prev=mkey(new Date(+p[0],+p[1]-2,1));
+var sp=sum(Object.keys(S.days),function(k){return netOf(S.days[k])}),li=lifeSum('','in'),lo=lifeSum('','out'),fx=fixedPaid(),un=fixedUnpaid(cur),gs=sum(S.goals,function(g){return g.saved}),disp=S.start+sp+li-lo-fx;
 function row(l,v,c){return '<div class="it"><span>'+l+'</span><b class="'+c+'">'+v+'</b></div>'}
-$('#vsum').innerHTML=(S.start?row('Saldo iniziale',eur(S.start),S.start<0?'r':''):'')+row('Guadagni Speedy (netto)',eur(sp),sp<0?'r':'g')+row('Entrate Vita','+'+eur(lf),'g')+row('Spese fisse già pagate','−'+eur(fx),'r')+(un>0?row('Fisse ancora da pagare (mese)',eur(un),'mu'):'')+(gs>0?row('Già assegnati ai goal',eur(gs),'mu'):'');
+var t=$('#vtot');t.textContent=eur(disp);t.className='big '+(disp<0?'r':'g');$('#vfree').textContent=(gs>0||un>0)?'Libero dopo fisse da pagare e goal: '+eur(disp-un-gs):'';
+var pm=monthNet(prev)-fixedTot(prev)+lifeSum(prev,'in')-lifeSum(prev,'out'),spn=lifeSum(cur,'out')+(fixedTot(cur)-un),bud=pm-spn;
+$('#vblab').textContent='Da spendere (soldi di '+mlong(prev)+')';var b=$('#vbud');b.textContent=eur(bud);b.className='big '+(bud<0?'r':'g');$('#vbsub').textContent=un>0?'Dopo le fisse ancora da pagare: '+eur(bud-un):'';
+$('#vbsum').innerHTML=row('Soldi di '+mlong(prev)+' (netto − fisse + entrate)',eur(pm),pm<0?'r':'g')+row('Spesi da inizio '+mlong(cur)+' (uscite + fisse pagate)','−'+eur(spn),'r');
+$('#vsum').innerHTML=(S.start?row('Saldo iniziale',eur(S.start),S.start<0?'r':''):'')+row('Guadagni Speedy (netto)',eur(sp),sp<0?'r':'g')+row('Entrate Vita','+'+eur(li),'g')+(lo>0?row('Uscite Vita','−'+eur(lo),'r'):'')+row('Spese fisse già pagate','−'+eur(fx),'r')+(un>0?row('Fisse ancora da pagare (mese)',eur(un),'mu'):'')+(gs>0?row('Già assegnati ai goal',eur(gs),'mu'):'');
 if(!$('#vd').value)$('#vd').value=iso(new Date());$('#vs').value=S.start?String(S.start).replace('.',','):'';
 var l=S.life.slice().sort(function(a,b){return a.d<b.d?1:-1});
-$('#vlist').innerHTML=l.length?l.map(function(e){return '<div class="it"><div><b>'+esc(e.n||e.c)+'</b><div class="sub">'+dayLabel(e.d)+' · '+esc(e.c)+'</div></div><div style="text-align:right"><b class="g">+'+eur(e.a)+'</b><div><button class="x" style="color:var(--ac);font-size:15px" data-ve="'+e.id+'">Modifica</button><button class="x" data-vx="'+e.id+'">🗑</button></div></div></div>'}).join(''):'<div class="empty">Nessuna entrata.<br>Aggiungi regali, mance o altri lavori.</div>'}
-$('#vadd').onclick=function(){var a=num($('#va').value);if(a<=0){toast('Inserisci un importo');return}S.life.push({id:Date.now(),d:$('#vd').value||iso(new Date()),a:a,n:$('#vn').value.trim(),c:$('#vc').value});save();$('#va').value='';$('#vn').value='';drawVita();toast('Entrata aggiunta')};
+$('#vlist').innerHTML=l.length?l.map(function(e){var o=e.t==='out';return '<div class="it"><div><b>'+esc(e.n||e.c)+'</b><div class="sub">'+dayLabel(e.d)+' · '+esc(e.c)+'</div></div><div style="text-align:right"><b class="'+(o?'r':'g')+'">'+(o?'−':'+')+eur(e.a)+'</b><div><button class="x" style="color:var(--ac);font-size:15px" data-ve="'+e.id+'">Modifica</button><button class="x" data-vx="'+e.id+'">🗑</button></div></div></div>'}).join(''):'<div class="empty">Nessun movimento.<br>Aggiungi regali, mance, altri lavori o uscite.</div>'}
+$('#vadd').onclick=function(){var a=num($('#va').value);if(a<=0){toast('Inserisci un importo');return}var o={id:Date.now(),d:$('#vd').value||iso(new Date()),a:a,n:$('#vn').value.trim(),c:$('#vc').value};if($('#vt').value==='out')o.t='out';S.life.push(o);save();$('#va').value='';$('#vn').value='';drawVita();toast(o.t?'Uscita aggiunta':'Entrata aggiunta')};
 $('#vlist').onclick=function(ev){var e=ev.target.getAttribute('data-ve'),x=ev.target.getAttribute('data-vx');
 if(e!==null){var it=S.life.filter(function(z){return String(z.id)===e})[0];if(!it)return;var v=prompt('Nuovo importo (€)');if(v===null)return;var n=num(v);if(n>0){it.a=n;save();drawVita()}}
-else if(x!==null&&confirm('Eliminare questa entrata?')){S.life=S.life.filter(function(z){return String(z.id)!==x});save();drawVita()}};
+else if(x!==null&&confirm('Eliminare questo movimento?')){S.life=S.life.filter(function(z){return String(z.id)!==x});save();drawVita()}};
 $('#vs').onchange=function(){S.start=num($('#vs').value);save();drawVita()};
 
+vtype();
 /* FISSE */
 function ml(k){var q=k.split('-');return new Date(q[0],q[1]-1,1).toLocaleDateString('it-IT',{month:'short',year:'numeric'})}
 function fixedFor(m){return S.fixed.filter(function(f){return f.from<=m&&(!f.to||f.to>=m)})}
